@@ -1,0 +1,33 @@
+# Налаштовує Telegram-бота: кнопка «Тренажер» у меню відкриває сайт з GitHub Pages.
+# Запуск: Actions → «Налаштувати Telegram-бота» → Run workflow.
+name: Налаштувати Telegram-бота
+on:
+  workflow_dispatch:
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      CUSTOM_URL: ${{ vars.WEBAPP_URL }}
+    steps:
+      - name: Адреса тренажера
+        run: |
+          if [ -z "$TOKEN" ]; then echo "::error::Додайте секрет TELEGRAM_BOT_TOKEN (Settings → Secrets and variables → Actions)"; exit 1; fi
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"; REPO="${GITHUB_REPOSITORY#*/}"
+          URL="${CUSTOM_URL:-https://$OWNER.github.io/$REPO/}"
+          echo "URL=$URL" >> "$GITHUB_ENV"; echo "Тренажер: $URL"
+      - name: Кнопка меню
+        run: |
+          jq -n --arg url "$URL" '{menu_button:{type:"web_app",text:"🇨🇿 Тренажер",web_app:{url:$url}}}' \
+            | curl -sS -X POST "https://api.telegram.org/bot$TOKEN/setChatMenuButton" -H 'Content-Type: application/json' -d @- | jq .
+      - name: Опис бота
+        run: |
+          jq -n '{description:"Тренажер чеської мови для україномовних. Натисніть кнопку «🇨🇿 Тренажер» унизу, щоб почати щоденне заняття."}' \
+            | curl -sS -X POST "https://api.telegram.org/bot$TOKEN/setMyDescription" -H 'Content-Type: application/json' -d @- | jq .
+          jq -n '{short_description:"Чеська з української: щоденне заняття на 45–60 хв"}' \
+            | curl -sS -X POST "https://api.telegram.org/bot$TOKEN/setMyShortDescription" -H 'Content-Type: application/json' -d @- | jq .
+      - name: ID чатів (для нагадувань)
+        run: |
+          echo "Хто писав боту останні 24 години (ID ім'я @логін):"
+          curl -sS "https://api.telegram.org/bot$TOKEN/getUpdates" | jq -r '.result[] | (.message // .edited_message // empty) | .chat | "\(.id) \(.first_name // "") @\(.username // "-")"' | sort -u
+          echo "Скопіюйте потрібні ID в секрет TELEGRAM_CHAT_IDS (через кому)."

@@ -1,0 +1,24 @@
+# Щоденне нагадування в Telegram з кнопкою, що відкриває тренажер.
+# Час — у UTC: 16:00 UTC = 17:00 за Прагою взимку (18:00 влітку). Змініть рядок cron, якщо треба.
+name: Щоденне нагадування
+on:
+  schedule:
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      CHATS: ${{ secrets.TELEGRAM_CHAT_IDS }}
+      CUSTOM_URL: ${{ vars.WEBAPP_URL }}
+    steps:
+      - name: Надіслати нагадування
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$CHATS" ]; then echo "Немає TELEGRAM_BOT_TOKEN або TELEGRAM_CHAT_IDS — пропускаю."; exit 0; fi
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"; REPO="${GITHUB_REPOSITORY#*/}"
+          URL="${CUSTOM_URL:-https://$OWNER.github.io/$REPO/}"
+          for ID in $(echo "$CHATS" | tr ',' ' '); do
+            jq -n --arg id "$ID" --arg url "$URL" '{chat_id:$id, text:"🇨🇿 Час для чеської! Сьогоднішнє заняття вже чекає — 45–60 хвилин, і урок рухається вперед.", reply_markup:{inline_keyboard:[[{text:"Почати заняття", web_app:{url:$url}}]]}}' \
+              | curl -sS -X POST "https://api.telegram.org/bot$TOKEN/sendMessage" -H 'Content-Type: application/json' -d @- | jq -c '{ok, description}'
+          done
