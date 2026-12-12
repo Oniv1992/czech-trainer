@@ -2,7 +2,8 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache">
 <title>Чеська з української</title>
 <meta name="claude:search" content="Тренажер чеської мови для україномовних дорослих: щоденне заняття на годину з повторенням за інтервалами, новими словами, граматикою, дієсловами, диктантом, реченнями, числами й часом. Уроки з теорією, словником і діалогами, озвучка чеською, статистика прогресу. Нові уроки додаються окремими файлами.">
 <script>if (/tgWebApp/.test(location.hash + location.search)) document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');</script>
@@ -25,7 +26,7 @@ table{border-collapse:collapse;width:100%;margin:.6em 0}td,th{border-bottom:1px 
 <body>
 
 <style>
-header{background:var(--blue);color:#fff}
+header{background:var(--blue);color:#fff;padding-top:env(safe-area-inset-top)}
 .hin{max-width:1100px;margin:auto;padding:14px 16px 0;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;margin-right:auto}
 .flag{width:34px;height:22px;border-radius:3px;overflow:hidden;flex:none}
@@ -33,6 +34,7 @@ header{background:var(--blue);color:#fff}
 nav{max-width:1100px;margin:auto;padding:8px 10px 0;display:flex;gap:2px;overflow-x:auto}
 nav a{color:#fff;text-decoration:none;padding:10px 14px;border-radius:10px 10px 0 0;font-weight:600;white-space:nowrap;opacity:.85}
 nav a[aria-current]{background:var(--bg);color:var(--ink);opacity:1}
+nav a svg{width:22px;height:22px}@media(min-width:641px){html:not(.tg) nav a svg,html:not(.tg) nav .sm{display:none}}
 main{max-width:1100px;margin:auto;padding:20px 16px 60px}
 .v{display:none}.v.on{display:block}
 .btn{border:0;border-radius:12px;padding:12px 18px;min-height:44px;background:var(--blue);color:#fff;font-weight:700}
@@ -52,7 +54,7 @@ main{max-width:1100px;margin:auto;padding:20px 16px 60px}
     <span id="sync"></span>
   </div>
   <nav id="nav">
-    <a href="#today">Сьогодні</a><a href="#practice">Практика</a><a href="#lessons">Уроки</a><a href="#progress">Прогрес</a><a href="#options">Налаштування</a>
+    <a href="#today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.5" fill="currentColor"/></svg><span class="lg">Сьогодні</span><span class="sm">Сьогодні</span></a><a href="#practice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span class="lg">Практика</span><span class="sm">Практика</span></a><a href="#lessons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/><path d="M8 7h7"/></svg><span class="lg">Уроки</span><span class="sm">Уроки</span></a><a href="#progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg><span class="lg">Прогрес</span><span class="sm">Прогрес</span></a><a href="#options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="lg">Налаштування</span><span class="sm">Опції</span></a>
   </nav>
 </header>
 <main>
@@ -69,6 +71,7 @@ main{max-width:1100px;margin:auto;padding:20px 16px 60px}
 .plan li.cur .dot{border-color:var(--red);color:var(--red)}.plan li.done .dot{background:var(--blue);border-color:var(--blue);color:#fff}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:center}
 .stats b{display:block;font-size:28px;line-height:1.1}
+@media(max-width:640px){.today-top>.card{padding:14px}.plan li>span:nth-child(2) .small{display:none}.big{font-size:27px}.stats b{font-size:24px}.plan li{padding:7px 6px}#today-start .row .btn{flex:1 1 100%}}
 </style>
 <section class="v" id="v-today">
   <div id="today-start">
@@ -96,6 +99,7 @@ main{max-width:1100px;margin:auto;padding:20px 16px 60px}
 .exhead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:14px}
 .exhead .bk{font-weight:800;font-size:18px;margin-right:auto}
 .timer{font-variant-numeric:tabular-nums;font-weight:700}
+.ws{display:none}@media(max-width:640px){.wl{display:none}.ws{display:inline}}
 .exbar{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:18px}.exbar i{display:block;height:100%;background:var(--red);transition:width .3s}
 .q{background:var(--card);border-radius:18px;padding:22px clamp(16px,4vw,30px)}
 .qk{font-size:13px;font-weight:700;color:var(--blue2);margin-bottom:6px}
@@ -120,6 +124,16 @@ main{max-width:1100px;margin:auto;padding:20px 16px 60px}
 .theory{line-height:1.6}.theory table{background:var(--bg);border-radius:10px}
 .theory b{color:var(--blue2)}
 kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 5px;color:var(--mute)}
+@media(max-width:640px){
+  .exhead{gap:6px 8px;margin-bottom:10px}.exhead .bk{font-size:15px;flex:1 1 100%}
+  .exhead .btn{padding:6px 12px;min-height:38px;font-size:14px;border-radius:10px}.exhead .timer{margin-right:auto;font-size:15px}
+  .exbar{margin-bottom:12px}.q{padding:16px 14px;border-radius:16px}.qp{font-size:24px}
+  .opt{font-size:16px;padding:12px;min-height:50px}
+  .acts{gap:8px}.acts .btn{flex:1 1 auto;padding:11px 12px}.acts .btn.red{flex:1 1 100%;min-height:50px;font-size:17px}
+  .dia{gap:5px}.dia button{min-width:0;flex:1 0 calc(12.5% - 5px);min-height:42px;font-size:16px;padding:0}
+  .tok button{font-size:16px;padding:8px 10px}
+  .theory table{display:block;overflow-x:auto;font-size:14px}
+}
 </style>
 
 <style>
@@ -170,6 +184,24 @@ pre{background:var(--card);border-radius:10px;padding:12px;font-size:13px;overfl
 </style>
 <section class="v" id="v-options"><div id="o-root"></div></section>
 
+<style>
+/* Телефон і Telegram: нижня панель вкладок, компактна шапка */
+@media (max-width:640px){
+  .hin{padding:10px 14px}.brand{font-size:17px}#sync{display:none}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:40;max-width:none;margin:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:var(--bg);border-top:1px solid var(--line);overflow:visible}
+  nav a{color:var(--mute);opacity:1;border-radius:10px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600}
+  nav .lg{display:none}
+  nav a[aria-current]{background:transparent;color:var(--blue2)}
+  main{padding:14px 12px calc(84px + env(safe-area-inset-bottom))}
+  h2{font-size:22px}
+}
+html.tg .hin{display:none}
+html.tg nav{position:fixed;left:0;right:0;bottom:0;z-index:40;max-width:none;margin:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line)}
+html.tg nav a{color:var(--mute);opacity:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;border-radius:10px}
+html.tg nav .lg{display:none}html.tg nav a[aria-current]{background:transparent;color:var(--blue2)}
+html.tg main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+@media (hover:none){.kh,.opt kbd{display:none}}
+</style>
 <div id="loading" class="muted">Завантаження уроків…</div>
 </main>
 
@@ -180,6 +212,7 @@ window.CZUK = { lessons: [], add(l) { this.lessons.push(l); } };
 {
 /* ===================== Налаштування й стан ===================== */
 const MANIFEST = ["lessons/l1.js", "lessons/l2.js", "lessons/l3.js"]; // новий урок: додайте файл сюди
+const BUILD = "2026-12-12.2"; // змінюйте при оновленні, щоб Telegram не брав старі файли з кешу
 const KEY = "czuk.v1";
 const DAY = 86400000, MIN = 60000;
 const INT = [0, 10 * MIN, DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY, 90 * DAY];
@@ -264,7 +297,8 @@ function tgPush() {
 }
 async function tgInit() {
   if (!TG) return;
-  try { TG.ready(); TG.expand(); TG.setHeaderColor("#11457e"); } catch (e) {}
+  document.documentElement.classList.add("tg");
+  try { TG.ready(); TG.expand(); TG.setHeaderColor("#11457e"); TG.setBottomBarColor && TG.setBottomBarColor("bg_color"); } catch (e) {}
   if (!document.documentElement.dataset.theme) document.documentElement.dataset.theme = TG.colorScheme === "dark" ? "dark" : "light";
   setTimeout(() => { const n = document.getElementById("t-audio"); if (n && !hasAudio() && !document.getElementById("tg-open")) { n.insertAdjacentHTML("beforeend", ' <button class="btn ghost" id="tg-open" style="margin-top:8px">Відкрити в браузері</button>'); document.getElementById("tg-open").onclick = () => TG.openLink(location.origin + location.pathname); } }, 3000);
   if (!tgCS()) return;
@@ -400,7 +434,7 @@ function fmtT(h, m) { return h + ":" + String(m).padStart(2, "0"); }
 /* ===================== Дані уроків → елементи ===================== */
 let LESSONS = [], ITEMS = new Map(), TOPICS = [];
 async function loadLessons() {
-  for (const f of MANIFEST) await new Promise(res => { const s = document.createElement("script"); s.src = f; s.onload = res; s.onerror = res; document.body.appendChild(s); });
+  for (const f of MANIFEST) await new Promise(res => { const s = document.createElement("script"); s.src = f + "?v=" + BUILD; s.onload = res; s.onerror = res; document.body.appendChild(s); });
 }
 // Уроки відкриваються по черзі: учень бачить лише пройдені й поточний урок.
 // Елементи пізніших уроків навіть не потрапляють у ITEMS, тож їх немає ні у вправах, ні у статистиці.
@@ -473,7 +507,7 @@ function checkUnlock() {
 function toast(msg) {
   const t = document.createElement("div");
   t.setAttribute("role", "status");
-  t.style.cssText = "position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(560px,92vw);background:var(--blue);color:#fff;padding:14px 18px;border-radius:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.25);z-index:50";
+  t.style.cssText = "position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(560px,92vw);background:var(--blue);color:#fff;padding:14px 18px;border-radius:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.25);z-index:50";
   t.textContent = msg; document.body.appendChild(t);
   setTimeout(() => t.remove(), 9000); t.onclick = () => t.remove();
 }
@@ -714,7 +748,7 @@ function Runner(host, cfg) {
   // cfg: {title(), onExit, onEnd, queue, sub()}
   let ex = null, answered = false, res = null, input = null, built = [];
   host.innerHTML = '<div class="ex"><div class="exhead"><span class="bk" data-r="bk"></span><span class="timer" data-r="tm"></span>' +
-    '<button class="btn ghost" data-r="skip">' + (cfg.skipLabel || "Далі →") + '</button><button class="btn ghost" data-r="exit">Завершити</button></div>' +
+    '<button class="btn ghost" data-r="skip"><span class="wl">' + (cfg.skipLabel || "Далі →") + '</span><span class="ws">Блок →</span></button><button class="btn ghost" data-r="exit" aria-label="Завершити"><span class="wl">Завершити</span><span class="ws">✕</span></button></div>' +
     '<div class="exbar"><i data-r="pb"></i></div><div data-r="body"></div></div>';
   const $ = r => host.querySelector('[data-r="' + r + '"]');
   $("exit").onclick = () => cfg.onExit && cfg.onExit();
@@ -768,7 +802,7 @@ function Runner(host, cfg) {
     }
     h += '<div class="fb" data-r="fb"></div><div class="acts"><button class="btn red" data-r="ck">' + (ex.kind === "choice" ? "Далі →" : "Перевірити") + '</button>' +
       (ex.kind !== "choice" ? '<button class="btn ghost" data-r="hint">Підказка</button><button class="btn ghost" data-r="dk">Не знаю</button>' : "") +
-      '<button class="btn ghost" data-r="ovr" hidden>Я відповів правильно</button><span class="small muted">' + (ex.kind === "choice" ? "Клавіші 1–4" : "Enter — перевірити / далі") + "</span></div></div>";
+      '<button class="btn ghost" data-r="ovr" hidden>Я відповів правильно</button><span class="small muted kh">' + (ex.kind === "choice" ? "Клавіші 1–4" : "Enter — перевірити / далі") + "</span></div></div>";
     b.innerHTML = h;
     if (ex.kind === "choice") { $("ck").hidden = true; b.querySelectorAll(".opt").forEach(o => o.onclick = () => choose(+o.dataset.i)); }
     if (ex.kind === "type") {
@@ -863,6 +897,7 @@ function renderToday() {
   const vs = items("v"), learned = vs.filter(i => (S.srs[i.id] || {}).b >= 4).length, seen = vs.filter(i => S.srs[i.id]).length;
   document.getElementById("s-words").textContent = "Слів у словнику: " + vs.length + " · бачили: " + seen + " · вивчено міцно: " + learned;
   const fl = focusLesson();
+  document.getElementById("t-sub").textContent = S.settings.goal + " хв: повторення, нові слова, граматика, дієслова, слух, речення та числа.";
   document.getElementById("t-focus").textContent = fl ? "Урок " + fl.num + " — " + fl.title : "";
   if (CURRENT) {
     const lp = lessonProgress(CURRENT), passed = !!S.passed[CURRENT.id];
