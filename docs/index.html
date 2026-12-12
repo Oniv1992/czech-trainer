@@ -212,7 +212,7 @@ window.CZUK = { lessons: [], add(l) { this.lessons.push(l); } };
 {
 /* ===================== Налаштування й стан ===================== */
 const MANIFEST = ["lessons/l1.js", "lessons/l2.js", "lessons/l3.js"]; // новий урок: додайте файл сюди
-const BUILD = "2026-12-12.2"; // змінюйте при оновленні, щоб Telegram не брав старі файли з кешу
+const BUILD = "2026-12-12.3"; // змінюйте при оновленні, щоб Telegram не брав старі файли з кешу
 const KEY = "czuk.v1";
 const DAY = 86400000, MIN = 60000;
 const INT = [0, 10 * MIN, DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY, 90 * DAY];
@@ -456,7 +456,8 @@ function addLessonItems(L) {
     const id = L.id + "|v|" + w[0];
     ITEMS.set(id, { id, kind: "v", L: L.id, cz: w[0], uk: w[1], gen: w[2] || "", group: g.g, src: g.src || "" });
   }));
-  (L.sentences || []).forEach((s, i) => ITEMS.set(L.id + "|s|" + i, { id: L.id + "|s|" + i, kind: "s", L: L.id, cz: s[0], uk: s[1] }));
+  const vset = new Set([].concat(...(L.vocab || []).map(g => (g.w || []).map(w => norm(w[0])))));
+  (L.sentences || []).forEach((s, i) => { if (!vset.has(norm(s[0]))) ITEMS.set(L.id + "|s|" + i, { id: L.id + "|s|" + i, kind: "s", L: L.id, cz: s[0], uk: s[1] }); });
   (L.verbs || []).forEach(v => {
     const f = String(v.f).split(","), n = v.n ? String(v.n).split(",") : null;
     v._f = f; v._n = n;
@@ -611,24 +612,28 @@ function numEx(maxN) {
   return { kind: "choice", id: null, k: "Kolik to stojí?", p: thing + " stojí " + n + " ___.", opts: ["korunu", "koruny", "korun"], a: korun(n), czAns: thing + " stojí " + numWords(n)[0] + " " + korun(n) + "." };
 }
 function dictEx(item) {
-  if (item.kind === "s") return { kind: "type", id: null, k: "Диктант", p: "🎧", s: "Напишіть, що почули", ans: [item.cz], czAns: item.cz, autoSay: item.cz, say: item.cz, mode: "long", hint: item.cz, ukAfter: item.uk };
-  return { kind: "type", id: null, k: "Диктант: слово", p: "🎧", s: "Напишіть, що почули", ans: alts(item.cz).concat([item.cz]), czAns: item.cz, autoSay: alts(item.cz)[0], say: alts(item.cz)[0], mode: "word", hint: item.cz, ukAfter: item.uk };
+  if (item.kind === "s") return { kind: "type", id: null, ref: item.id, k: "Диктант", p: "🎧", s: "Напишіть, що почули", ans: [item.cz], czAns: item.cz, autoSay: item.cz, say: item.cz, mode: "long", hint: item.cz, ukAfter: item.uk };
+  return { kind: "type", id: null, ref: item.id, k: "Диктант: слово", p: "🎧", s: "Напишіть, що почули", ans: alts(item.cz).concat([item.cz]), czAns: item.cz, autoSay: alts(item.cz)[0], say: alts(item.cz)[0], mode: "word", hint: item.cz, ukAfter: item.uk };
 }
 function listenChoice(item) {
   const pool = items("s").filter(x => x.id !== item.id);
   const opts = shuffle([item.uk].concat(shuffle(pool).slice(0, 3).map(x => x.uk)));
-  return { kind: "choice", id: null, k: "Аудіювання", p: "🎧", s: "Що ви почули?", autoSay: item.cz, say: item.cz, opts, a: item.uk, czAns: item.cz, ukAfter: item.uk };
+  return { kind: "choice", id: null, ref: item.id, k: "Аудіювання", p: "🎧", s: "Що ви почули?", autoSay: item.cz, say: item.cz, opts, a: item.uk, czAns: item.cz, ukAfter: item.uk };
 }
-function genderEx(item) { return { kind: "choice", id: null, k: "Рід іменника", p: item.cz, say: item.cz, s: item.uk, opts: ["чоловічий", "жіночий", "середній"], a: { m: "чоловічий", f: "жіночий", n: "середній" }[item.gen], czAns: item.cz }; }
+function genderEx(item) { return { kind: "choice", id: null, ref: item.id, k: "Рід іменника", p: item.cz, say: item.cz, s: item.uk, opts: ["чоловічий", "жіночий", "середній"], a: { m: "чоловічий", f: "жіночий", n: "середній" }[item.gen], czAns: item.cz }; }
 
 /* ===================== Черги для блоків ===================== */
 function weakest(list, n) { return list.filter(i => S.srs[i.id]).sort((a, b) => (S.srs[a.id].b - S.srs[b.id].b) || (S.srs[a.id].due - S.srs[b.id].due)).slice(0, n); }
 function makeQueue(kind, opts) {
   opts = opts || {};
   const lids = opts.lids || upToFocus();
-  const recent = [];
-  const notRecent = list => list.filter(i => !recent.includes(i.id));
-  const remember = id => { if (id) { recent.push(id); if (recent.length > 6) recent.shift(); } };
+  // Анти-повтори: не повторюємо елемент, поки не пройдуть ~20 інших, і обираємо ті, що показувались найменше.
+  const recent = [], shown = new Map();
+  const seenN = i => shown.get(i.id) || 0;
+  const notRecent = list => { const w = Math.min(20, Math.floor(list.length / 2)); const r = recent.slice(-w); return list.filter(i => !r.includes(i.id)); };
+  const fairPick = list => { if (!list.length) return null; const m = Math.min(...list.map(seenN)); return pick(list.filter(i => seenN(i) === m)); };
+  const fresh2 = list => notRecent(list).length ? notRecent(list) : list;
+  const remember = id => { if (id) { recent.push(id); if (recent.length > 40) recent.shift(); shown.set(id, (shown.get(id) || 0) + 1); } };
   const st = { newLeft: null, newList: [], learned: [], step: 0, topicIdx: null, topicShown: false, topicDone: new Set() };
   function nextNew() {
     if (st.newLeft === null) {
@@ -645,10 +650,11 @@ function makeQueue(kind, opts) {
       S.newDay[today()] = (S.newDay[today()] || 0) + 1; dayRec().nw++;
       return { kind: "learn", item: it };
     }
-    const pool = st.learned.length ? st.learned : weakest(items("v", lids), 30);
+    // Нові слова на сьогодні вичерпано: закріплюємо вивчені сьогодні (кожне не більше 3 разів), потім слабкі слова уроку (не більше 2 разів), далі блок завершується.
+    let pool = notRecent(st.learned.filter(i => seenN(i) < 3));
+    if (!pool.length) pool = notRecent(weakest(items("v", lids), 40).filter(i => seenN(i) < 2));
     if (!pool.length) return null;
-    const it = pick(notRecent(pool).length ? notRecent(pool) : pool);
-    return exFor(it, Math.random() < 0.5 ? "prodc" : "type");
+    return exFor(fairPick(pool), Math.random() < 0.5 ? "prodc" : "type");
   }
   function nextGrammar() {
     const tps = TOPICS.filter(t => lids.includes(t.L));
@@ -669,7 +675,7 @@ function makeQueue(kind, opts) {
     const pri = und.length ? und : pool.filter(i => !S.srs[i.id] || S.srs[i.id].due <= now);
     const it = (pri.length ? pri : pool)[0];
     const drills = (pri.length ? pri : pool).filter(i => i.kind === "d");
-    const chosen = drills.length && Math.random() < 0.75 ? pick(drills) : it;
+    const chosen = drills.length && Math.random() < 0.75 ? fairPick(drills) : it;
     st.topicDone.add(chosen.id);
     return exFor(chosen);
   }
@@ -678,19 +684,19 @@ function makeQueue(kind, opts) {
       const now = Date.now();
       let due = notRecent(dueItems(opts.lids || activeLessons().map(l => l.id))).sort((a, b) => ((S.mist[b.id] || 0) - (S.mist[a.id] || 0)) || (S.srs[a.id].due - S.srs[b.id].due));
       if (due.length) return exFor(due[0]);
-      const w = notRecent(weakest([...ITEMS.values()].filter(i => !opts.lids || opts.lids.includes(i.L)), 40));
-      return w.length ? exFor(pick(w)) : null;
+      const w = notRecent(weakest([...ITEMS.values()].filter(i => !opts.lids || opts.lids.includes(i.L)), 40).filter(i => seenN(i) < 2));
+      return w.length ? exFor(fairPick(w)) : null;
     },
     new: nextNew,
     grammar: nextGrammar,
     verbs() {
       const vs = items("c", lids); if (!vs.length) return null;
-      if (Math.random() < 0.25) { const L = LESSONS.filter(l => lids.includes(l.id)); const all = [].concat(...L.map(l => l.verbs || [])); if (all.length) return negEx(pick(all)); }
+      if (Math.random() < 0.25) { const L = LESSONS.filter(l => lids.includes(l.id)); const all = [].concat(...L.map(l => l.verbs || [])).map(v => ({ id: "neg|" + v.v, v })); const n = fairPick(fresh2(all)); if (n) return Object.assign(negEx(n.v), { ref: n.id }); }
       const now = Date.now();
       const due = notRecent(vs.filter(i => S.srs[i.id] && S.srs[i.id].due <= now));
       const fresh = notRecent(vs.filter(i => !S.srs[i.id]));
       const cur = notRecent(vs.filter(i => curOpen(i) && undone(i)));
-      const it = cur.length && Math.random() < 0.75 ? pick(cur) : due.length ? due[0] : fresh.length && Math.random() < 0.6 ? pick(fresh) : pick(notRecent(vs).length ? notRecent(vs) : vs);
+      const it = cur.length && Math.random() < 0.75 ? fairPick(cur) : due.length ? due[0] : fresh.length && Math.random() < 0.6 ? fairPick(fresh) : fairPick(fresh2(vs));
       return exFor(it, (S.srs[it.id] || {}).b >= 2 || Math.random() < 0.5 ? "type" : "choice");
     },
     listen() {
@@ -698,11 +704,11 @@ function makeQueue(kind, opts) {
       if (pool.length < 5) pool = items("s", lids);
       const words = items("v", lids).filter(i => S.srs[i.id]);
       if (!pool.length) return null;
-      if (!hasAudio()) { const it = pick(pool); return { kind: "choice", id: null, k: "Читання (немає чеського голосу)", p: it.cz, s: "Що означає речення?", opts: shuffle([it.uk].concat(shuffle(items("s").filter(x => x !== it)).slice(0, 3).map(x => x.uk))), a: it.uk, czAns: it.cz, ukAfter: it.uk }; }
+      if (!hasAudio()) { const it = fairPick(fresh2(pool)); return { kind: "choice", id: null, k: "Читання (немає чеського голосу)", p: it.cz, s: "Що означає речення?", opts: shuffle([it.uk].concat(shuffle(items("s").filter(x => x !== it)).slice(0, 3).map(x => x.uk))), a: it.uk, czAns: it.cz, ukAfter: it.uk }; }
       const r = Math.random();
-      if (r < 0.3) return listenChoice(pick(pool));
-      if (r < 0.55 && words.length) return dictEx(pick(words));
-      return dictEx(pick(notRecent(pool).length ? notRecent(pool) : pool));
+      if (r < 0.3) return listenChoice(fairPick(fresh2(pool)));
+      if (r < 0.55 && words.length) return dictEx(fairPick(fresh2(words)));
+      return dictEx(fairPick(fresh2(pool)));
     },
     sent() {
       const ss = items("s", lids); if (!ss.length) return null;
@@ -710,27 +716,27 @@ function makeQueue(kind, opts) {
       const due = notRecent(ss.filter(i => S.srs[i.id] && S.srs[i.id].due <= now));
       const fresh = ss.filter(i => !S.srs[i.id]);
       const cur = notRecent(ss.filter(i => curOpen(i) && undone(i)));
-      const it = cur.length && Math.random() < 0.75 ? cur[0] : due.length ? due[0] : fresh.length ? fresh[0] : pick(notRecent(ss).length ? notRecent(ss) : ss);
+      const it = cur.length && Math.random() < 0.75 ? cur[0] : due.length ? due[0] : fresh.length ? fresh[0] : fairPick(fresh2(ss));
       return exFor(it);
     },
     num() { const hasL3 = lids.some(id => { const L = LESSONS.find(l => l.id === id); return L && L.num >= 3; }); return numEx(hasL3 ? 999 : 59); },
     /* режими практики */
-    wordsRec() { const p = notRecent(items("v", lids)); return p.length ? exFor(pick(p), "rec") : null; },
-    wordsProd() { const p = notRecent(items("v", lids)); return p.length ? exFor(pick(p), Math.random() < 0.5 ? "prodc" : "type") : null; },
-    quizlet() { const p = notRecent(items("v", lids).filter(i => i.src === "quizlet")); if (!p.length) return null; const it = pick(p); const b = (S.srs[it.id] || {}).b || 0; return exFor(it, b <= 1 ? "rec" : b <= 3 ? (Math.random() < 0.5 ? "prodc" : "rec") : (Math.random() < 0.6 ? "type" : "prodc")); },
-    wordsType() { const p = notRecent(items("v", lids)); return p.length ? exFor(pick(p), "type") : null; },
-    gender() { const p = notRecent(items("v", lids).filter(i => i.gen)); return p.length ? genderEx(pick(p)) : null; },
-    drills() { const p = notRecent(items("d", lids).filter(i => !opts.topic || i.topic === opts.topic)); return p.length ? exFor(pick(p)) : null; },
-    order() { const p = notRecent(items("s", lids)); return p.length ? exFor(pick(p), "order") : null; },
-    translate() { const p = notRecent(items("s", lids)); return p.length ? exFor(pick(p), "type") : null; },
-    dictation() { const p = items("s", lids).concat(items("v", lids)); return p.length && hasAudio() ? dictEx(pick(p)) : null; },
+    wordsRec() { const p = notRecent(items("v", lids)); return p.length ? exFor(fairPick(p), "rec") : null; },
+    wordsProd() { const p = notRecent(items("v", lids)); return p.length ? exFor(fairPick(p), Math.random() < 0.5 ? "prodc" : "type") : null; },
+    quizlet() { const p = notRecent(items("v", lids).filter(i => i.src === "quizlet")); if (!p.length) return null; const it = fairPick(p); const b = (S.srs[it.id] || {}).b || 0; return exFor(it, b <= 1 ? "rec" : b <= 3 ? (Math.random() < 0.5 ? "prodc" : "rec") : (Math.random() < 0.6 ? "type" : "prodc")); },
+    wordsType() { const p = notRecent(items("v", lids)); return p.length ? exFor(fairPick(p), "type") : null; },
+    gender() { const p = notRecent(items("v", lids).filter(i => i.gen)); return p.length ? genderEx(fairPick(p)) : null; },
+    drills() { const p = notRecent(items("d", lids).filter(i => !opts.topic || i.topic === opts.topic)); return p.length ? exFor(fairPick(p)) : null; },
+    order() { const p = notRecent(items("s", lids)); return p.length ? exFor(fairPick(p), "order") : null; },
+    translate() { const p = notRecent(items("s", lids)); return p.length ? exFor(fairPick(p), "type") : null; },
+    dictation() { const p = items("s", lids).concat(items("v", lids)); return p.length && hasAudio() ? dictEx(fairPick(fresh2(p))) : null; },
     numbers() { return numEx(999); },
     mistakes() {
       const ids = Object.keys(S.mist).filter(id => ITEMS.has(id) && (!opts.lids || opts.lids.includes(ITEMS.get(id).L)) && !recent.includes(id));
-      return ids.length ? exFor(ITEMS.get(pick(ids))) : null;
+      return ids.length ? exFor(fairPick(ids.map(id => ITEMS.get(id)))) : null;
     }
   };
-  return { next() { const ex = gens[kind](); if (ex) remember(ex.id || (ex.item && ex.item.id)); return ex; } };
+  return { next() { const ex = gens[kind](); if (ex) remember(ex.id || ex.ref || (ex.item && ex.item.id)); return ex; } };
 }
 
 // Приклад до нового слова: речення, де слово/фраза трапляється цілком (не перше слово фрази!)
