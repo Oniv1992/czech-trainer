@@ -220,7 +220,7 @@ window.CZUK = { lessons: [], reads: {}, add(l) { this.lessons.push(l); }, read(i
 {
 /* ===================== Налаштування й стан ===================== */
 const MANIFEST = ["lessons/l1.js", "lessons/l2.js", "lessons/l3.js", "lessons/r1.js", "lessons/r2.js", "lessons/r3.js"]; // новий урок: додайте файл сюди
-const BUILD = "2026-12-13.1"; // змінюйте при оновленні, щоб Telegram не брав старі файли з кешу
+const BUILD = "2026-12-13.2"; // змінюйте при оновленні, щоб Telegram не брав старі файли з кешу
 const KEY = "czuk.v1";
 const DAY = 86400000, MIN = 60000;
 const INT = [0, 10 * MIN, DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY, 90 * DAY];
@@ -651,7 +651,21 @@ function makeQueue(kind, opts) {
   const fairPick = list => { if (!list.length) return null; const m = Math.min(...list.map(seenN)); return pick(list.filter(i => seenN(i) === m)); };
   const fresh2 = list => notRecent(list).length ? notRecent(list) : list;
   const remember = id => { if (id) { recent.push(id); if (recent.length > 40) recent.shift(); shown.set(id, (shown.get(id) || 0) + 1); } };
-  const st = { newLeft: null, newList: [], learned: [], step: 0, topicIdx: null, topicShown: false, topicDone: new Set() };
+  // Цикл нових слів (по 5): показ 1, 2, 3 → перевірка 1 → показ 4 → перевірка 2 → показ 5 → перевірки 3, 4, 5.
+  // Кожне слово перевіряється не одразу, а через кілька кроків після показу.
+  function buildCycle(words) {
+    const steps = [];
+    words.forEach((w, i) => { steps.push(["L", w]); st.inPlan.add(w.id); if (i >= 2) steps.push(["C", words[i - 2]]); });
+    for (let i = Math.max(0, words.length - 2); i < words.length; i++) steps.push(["C", words[i]]);
+    st.plan = steps;
+  }
+  function planStep() {
+    const [t, it] = st.plan.shift();
+    if (t === "L") { st.learned.push(it); S.newDay[today()] = (S.newDay[today()] || 0) + 1; dayRec().nw++; return { kind: "learn", item: it }; }
+    st.inPlan.delete(it.id);
+    return exFor(it, "rec");
+  }
+  const st = { plan: [], inPlan: new Set(), newLeft: null, newList: [], learned: [], step: 0, topicIdx: null, topicShown: false, topicDone: new Set() };
   function nextNew() {
     if (st.newLeft === null) {
       const done = (S.newDay[today()] || 0);
@@ -661,11 +675,12 @@ function makeQueue(kind, opts) {
       st.newList = [];
       for (const L of order) { const fresh = items("v", [L]).filter(i => !S.srs[i.id]); st.newList = st.newList.concat(fresh.filter(i => i.src !== "quizlet"), fresh.filter(i => i.src === "quizlet")); }
     }
-    if (st.pendingCheck) { const it = st.pendingCheck; st.pendingCheck = null; return exFor(it, "rec"); }
+    if (st.plan.length) return planStep();
+    st.newList = st.newList.filter(i => !S.srs[i.id] && !st.inPlan.has(i.id));
     if (st.newLeft > 0 && st.newList.length) {
-      const it = st.newList.shift(); st.newLeft--; st.learned.push(it); st.pendingCheck = it;
-      S.newDay[today()] = (S.newDay[today()] || 0) + 1; dayRec().nw++;
-      return { kind: "learn", item: it };
+      const n = Math.min(5, st.newLeft, st.newList.length), words = st.newList.splice(0, n);
+      st.newLeft -= n; buildCycle(words);
+      return planStep();
     }
     // Нові слова на сьогодні вичерпано: закріплюємо вивчені сьогодні (кожне не більше 3 разів), потім слабкі слова уроку (не більше 2 разів), далі блок завершується.
     let pool = notRecent(st.learned.filter(i => seenN(i) < 3));
@@ -703,18 +718,17 @@ function makeQueue(kind, opts) {
     for (const k of ["v", "d", "c", "s", "r"]) {
       const seen = notRecent(mine.filter(i => i.kind === k && S.srs[i.id] && seenN(i) < 3));
       if (seen.length) return exFor(fairPick(seen));
-      const fresh = mine.filter(i => i.kind === k && !S.srs[i.id] && seenN(i) < 1 && !recent.includes(i.id));
+      const fresh = mine.filter(i => i.kind === k && !S.srs[i.id] && seenN(i) < 1 && !recent.includes(i.id) && !st.inPlan.has(i.id));
       if (fresh.length) {
-        const it = k === "v" ? (fresh.find(i => i.src !== "quizlet") || fresh[0]) : fresh[0];
-        if (k === "v") { st.pendingCheck = it; S.newDay[today()] = (S.newDay[today()] || 0) + 1; dayRec().nw++; return { kind: "learn", item: it }; }
-        return exFor(it);
+        if (k === "v") { buildCycle(fresh.filter(i => i.src !== "quizlet").concat(fresh.filter(i => i.src === "quizlet")).slice(0, 5)); return planStep(); }
+        return exFor(fresh[0]);
       }
     }
     return null;
   }
   const gens = {
     review() {
-      if (st.pendingCheck) { const it = st.pendingCheck; st.pendingCheck = null; return exFor(it, "rec"); }
+      if (st.plan.length) return planStep();
       const now = Date.now();
       let due = notRecent(dueItems(opts.lids || activeLessons().map(l => l.id)).filter(i => i.kind !== "r")).sort((a, b) => ((S.mist[b.id] || 0) - (S.mist[a.id] || 0)) || (S.srs[a.id].due - S.srs[b.id].due));
       if (due.length) return exFor(due[0]);
@@ -724,7 +738,7 @@ function makeQueue(kind, opts) {
       return w.length ? exFor(fairPick(w)) : null;
     },
     lesson() {
-      if (st.pendingCheck) { const it = st.pendingCheck; st.pendingCheck = null; return exFor(it, "rec"); }
+      if (st.plan.length) return planStep();
       return lessonNext(true);
     },
     new: nextNew,
