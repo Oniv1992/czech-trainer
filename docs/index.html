@@ -220,7 +220,7 @@ window.CZUK = { lessons: [], reads: {}, add(l) { this.lessons.push(l); }, read(i
 {
 /* ===================== Налаштування й стан ===================== */
 const MANIFEST = ["lessons/l1.js", "lessons/l2.js", "lessons/l3.js", "lessons/r1.js", "lessons/r2.js", "lessons/r3.js"]; // новий урок: додайте файл сюди
-const BUILD = "2026-12-12.4"; // змінюйте при оновленні, щоб Telegram не брав старі файли з кешу
+const BUILD = "2026-12-13.1"; // змінюйте при оновленні, щоб Telegram не брав старі файли з кешу
 const KEY = "czuk.v1";
 const DAY = 86400000, MIN = 60000;
 const INT = [0, 10 * MIN, DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY, 90 * DAY];
@@ -499,6 +499,8 @@ async function rebuild() {
   for (const l of base.concat(custom)) byId.set(l.id, l);
   const all = [...byId.values()].sort((a, b) => (a.num || 99) - (b.num || 99));
   S.passed = S.passed || {};
+  // раніше «майже правильні» відповіді не зараховувались — зараховуємо їх заднім числом
+  for (const k in S.srs) { const t = S.srs[k]; if (t && !t.ok && !t.bad && t.n > 0) t.ok = 1; }
   LESSONS = []; ITEMS = new Map(); TOPICS = []; LEX = new Map();
   for (const L of all) {
     LESSONS.push(L); addLessonItems(L);
@@ -525,6 +527,7 @@ function toast(msg) {
   t.textContent = msg; document.body.appendChild(t);
   setTimeout(() => t.remove(), 9000); t.onclick = () => t.remove();
 }
+function lessonLeft() { if (!CURRENT || S.passed[CURRENT.id]) return 0; return lessonProgress(CURRENT).parts.reduce((x, p) => x + Math.max(0, p.goal - p.done), 0); }
 function activeLessons() { const off = S.settings.off || []; const a = LESSONS.filter(l => !off.includes(l.id)); return a.length ? a : LESSONS.slice(); }
 function focusLesson() {
   const act = activeLessons();
@@ -543,10 +546,10 @@ function grade(id, res) {
   const s = S.srs[id] || { b: 0, n: 0, ok: 0, bad: 0, due: now };
   s.n++; s.last = now;
   if (res === "ok") { s.ok++; s.b = Math.min(s.b + 1, 7); s.due = now + INT[s.b]; }
-  else if (res === "near") { s.b = Math.max(1, s.b); s.due = now + 10 * MIN; }
+  else if (res === "near") { s.ok++; s.b = Math.max(1, s.b); s.due = now + 10 * MIN; } // «майже» (діакритика) теж зараховується в урок
   else { s.bad++; s.b = s.b >= 4 ? 2 : 0; s.due = now + 2 * MIN; }
   S.srs[id] = s;
-  if (res === "ok") setTimeout(checkUnlock, 0);
+  if (res !== "bad") setTimeout(checkUnlock, 0);
   if (res === "bad") S.mist[id] = Math.min((S.mist[id] || 0) + 1, 5);
   else if (res === "ok" && S.mist[id]) { S.mist[id]--; if (!S.mist[id]) delete S.mist[id]; }
 }
@@ -652,7 +655,7 @@ function makeQueue(kind, opts) {
   function nextNew() {
     if (st.newLeft === null) {
       const done = (S.newDay[today()] || 0);
-      st.newLeft = Math.max(0, newLimit() - done);
+      st.newLeft = S.settings.newPerDay ? Math.max(0, S.settings.newPerDay - done) : Infinity; // «Авто»: нові слова весь блок, поки є неопрацьовані
       const fl = focusLesson().id, act = activeLessons().map(l => l.id);
       const order = [fl].concat(act.filter(x => x !== fl));
       st.newList = [];
@@ -693,13 +696,36 @@ function makeQueue(kind, opts) {
     st.topicDone.add(chosen.id);
     return exFor(chosen);
   }
+  // Наступне незараховане завдання поточного уроку (слова → граматика → дієслова → речення → тексти)
+  function lessonNext(withReading) {
+    if (!CURRENT || S.passed[CURRENT.id]) return null;
+    const mine = [...ITEMS.values()].filter(i => i.L === CURRENT.id && undone(i) && (withReading || i.kind !== "r"));
+    for (const k of ["v", "d", "c", "s", "r"]) {
+      const seen = notRecent(mine.filter(i => i.kind === k && S.srs[i.id] && seenN(i) < 3));
+      if (seen.length) return exFor(fairPick(seen));
+      const fresh = mine.filter(i => i.kind === k && !S.srs[i.id] && seenN(i) < 1 && !recent.includes(i.id));
+      if (fresh.length) {
+        const it = k === "v" ? (fresh.find(i => i.src !== "quizlet") || fresh[0]) : fresh[0];
+        if (k === "v") { st.pendingCheck = it; S.newDay[today()] = (S.newDay[today()] || 0) + 1; dayRec().nw++; return { kind: "learn", item: it }; }
+        return exFor(it);
+      }
+    }
+    return null;
+  }
   const gens = {
     review() {
+      if (st.pendingCheck) { const it = st.pendingCheck; st.pendingCheck = null; return exFor(it, "rec"); }
       const now = Date.now();
       let due = notRecent(dueItems(opts.lids || activeLessons().map(l => l.id)).filter(i => i.kind !== "r")).sort((a, b) => ((S.mist[b.id] || 0) - (S.mist[a.id] || 0)) || (S.srs[a.id].due - S.srs[b.id].due));
       if (due.length) return exFor(due[0]);
+      // Нічого не на черзі → доробляємо поточний урок: незараховане, потім ще не бачені слова
+      const lx = lessonNext(); if (lx) return lx;
       const w = notRecent(weakest([...ITEMS.values()].filter(i => i.kind !== "r" && (!opts.lids || opts.lids.includes(i.L))), 40).filter(i => seenN(i) < 2));
       return w.length ? exFor(fairPick(w)) : null;
+    },
+    lesson() {
+      if (st.pendingCheck) { const it = st.pendingCheck; st.pendingCheck = null; return exFor(it, "rec"); }
+      return lessonNext(true);
     },
     new: nextNew,
     grammar: nextGrammar,
@@ -991,7 +1017,9 @@ function renderToday() {
   if (CURRENT) {
     const lp = lessonProgress(CURRENT), passed = !!S.passed[CURRENT.id];
     document.getElementById("t-lesson").innerHTML = '<div class="row small" style="justify-content:space-between"><b>Урок ' + esc(CURRENT.num) + " · " + esc(CURRENT.title) + "</b><span>" + (passed ? "пройдено ✓" : lp.pct + "%") + '</span></div><div class="bar"><i style="width:' + (passed ? 100 : lp.pct) + '%"></i></div>' +
-      (passed ? "" : '<div class="small muted" style="margin-top:8px">Щоб відкрити наступний урок, правильно розв\'яжіть:</div>' + lp.parts.map(p => '<div class="row small" style="justify-content:space-between;margin-top:2px"><span>' + (p.ok ? "✓ " : "") + esc(p.n) + '</span><span class="muted">' + p.done + " / " + p.goal + "</span></div>").join(""));
+      (passed ? "" : '<div class="small muted" style="margin-top:8px">Щоб відкрити наступний урок, правильно розв\'яжіть:</div>' + lp.parts.map(p => '<div class="row small" style="justify-content:space-between;margin-top:2px"><span>' + (p.ok ? "✓ " : "") + esc(p.n) + '</span><span class="muted">' + p.done + " / " + p.goal + "</span></div>").join("") +
+        '<button class="btn ghost" id="t-finish" style="width:100%;margin-top:10px">Дотренувати урок (' + lessonLeft() + ")</button>");
+    const tf = document.getElementById("t-finish"); if (tf) tf.onclick = () => { location.hash = "#practice"; startPractice("lesson"); };
   }
   document.getElementById("t-go").textContent = se.done ? "Ще потренуватися" : se.idx > 0 || se.sec[0] > 0 ? "Продовжити заняття" : "Почати заняття";
   document.getElementById("t-hello").textContent = se.done ? "Заняття на сьогодні виконано ✓" : "Сьогоднішнє заняття";
@@ -1055,6 +1083,7 @@ function finishToday() {
 
 /* ===================== Практика ===================== */
 const MODES = [
+  ["lesson", "Дотренувати урок", "Лише те, що ще не зараховано в поточному уроці"],
   ["review", "Повторення за інтервалами", "Усе, чому настав час, і найслабше"],
   ["mistakes", "Робота над помилками", "Тільки те, де ви помилялися"],
   ["quizlet", "Слова з Quizlet", "Картки з ваших наборів Quizlet"],
@@ -1077,7 +1106,7 @@ function renderPractice() {
   document.getElementById("p-lessons").innerHTML = LESSONS.map(l => '<button class="chip" data-l="' + esc(l.id) + '" aria-pressed="' + pSel.includes(l.id) + '">Урок ' + esc(l.num) + " · " + esc(l.title) + "</button>").join("");
   document.querySelectorAll("#p-lessons .chip").forEach(c => c.onclick = () => { const id = c.dataset.l; pSel = pSel.includes(id) ? pSel.filter(x => x !== id) : pSel.concat(id); if (!pSel.length) pSel = [id]; renderPractice(); });
   const mc = Object.keys(S.mist).length, du = dueItems(pSel).length;
-  document.getElementById("p-tiles").innerHTML = MODES.map(m => '<button class="tile" data-m="' + m[0] + '"><b>' + esc(m[1]) + "</b><span>" + esc(m[2]) + (m[0] === "mistakes" ? " · " + mc : m[0] === "review" ? " · " + du + " до повторення" : "") + "</span></button>").join("") +
+  document.getElementById("p-tiles").innerHTML = MODES.map(m => '<button class="tile" data-m="' + m[0] + '"><b>' + esc(m[1]) + "</b><span>" + esc(m[2]) + (m[0] === "mistakes" ? " · " + mc : m[0] === "review" ? " · " + du + " до повторення" : m[0] === "lesson" ? " · " + lessonLeft() + " лишилось" : "") + "</span></button>").join("") +
     TOPICS.filter(t => pSel.includes(t.L) && items("d", [t.L]).some(i => i.topic === t.id)).map(t => '<button class="tile" data-m="drills" data-t="' + esc(t.id) + '" data-tl="' + esc(t.L) + '"><b>' + esc(t.title) + '</b><span>Вправи на правило · урок ' + esc(t.L.replace(/\D/g, "")) + "</span></button>").join("");
   document.querySelectorAll("#p-tiles .tile").forEach(t => t.onclick = () => startPractice(t.dataset.m, t.dataset.t, t.dataset.tl));
 }
@@ -1094,7 +1123,7 @@ function startPractice(mode, topic, topicL) {
     timer: () => mm(dayRec().sec - startSec),
     progress: () => 0,
     queue: () => q,
-    onEmpty: () => { run.querySelector('[data-r="body"]').innerHTML = '<div class="q"><h2>Тут поки нічого немає</h2><p class="muted">' + (mode === "mistakes" ? "Помилок для повторення немає — чудово!" : mode === "dictation" ? "Для диктанту потрібна озвучка, а в цьому браузері її немає." : "Оберіть інші уроки або режим.") + '</p><div class="acts"><button class="btn" data-x="b">Назад</button></div></div>'; run.querySelector('[data-x="b"]').onclick = () => pRunner.stop() || back(); },
+    onEmpty: () => { run.querySelector('[data-r="body"]').innerHTML = '<div class="q"><h2>Тут поки нічого немає</h2><p class="muted">' + (mode === "mistakes" ? "Помилок для повторення немає — чудово!" : mode === "lesson" ? "У поточному уроці все зараховано. Якщо наступний урок ще не відкрився — він з'явиться, щойно його буде додано." : mode === "dictation" ? "Для диктанту потрібна озвучка, а в цьому браузері її немає." : "Оберіть інші уроки або режим.") + '</p><div class="acts"><button class="btn" data-x="b">Назад</button></div></div>'; run.querySelector('[data-x="b"]').onclick = () => pRunner.stop() || back(); },
     onExit: () => { pRunner.stop(); back(); }
   });
   function back() { stopTick(); run.hidden = true; document.getElementById("p-menu").hidden = false; renderPractice(); }
@@ -1120,7 +1149,7 @@ function renderLessons() {
   let h = '<button class="btn ghost" data-x="back">← Усі уроки</button><h2 style="margin-top:14px">Урок ' + esc(L.num) + " — " + esc(L.title) + '</h2><p class="muted">' + esc(L.titleUk || "") + '</p><div class="tabs">' +
     tabs.map(t => '<button class="chip" data-t="' + t[0] + '" aria-pressed="' + (lTab === t[0]) + '">' + t[1] + "</button>").join("") + "</div>";
   if (lTab === "theory") h += (L.topics || []).map((t, i) => "<details" + (i === 0 ? " open" : "") + "><summary>" + esc(t.title) + '</summary><div class="theory">' + (L.custom ? safeHtml(t.html) : t.html) + "</div></details>").join("");
-  if (lTab === "vocab") h += (L.vocab || []).map(g => "<details open><summary>" + esc(g.g) + " (" + g.w.length + ')</summary><table class="vt">' + g.w.map(w => { const s = S.srs[L.id + "|v|" + w[0]]; return "<tr><td>" + esc(w[0]) + " " + sayBtn(alts(w[0])[0]) + "</td><td>" + esc(w[1]) + (w[2] ? ' <span class="muted small">(' + { m: "ч.", f: "ж.", n: "с." }[w[2]] + ")</span>" : "") + '</td><td class="small muted">' + (s ? (s.b >= 4 ? "✓ вивчено" : "рівень " + s.b) : "нове") + "</td></tr>"; }).join("") + "</table></details>").join("");
+  if (lTab === "vocab") h += (L.vocab || []).map(g => "<details open><summary>" + esc(g.g) + " (" + g.w.length + ')</summary><table class="vt">' + g.w.map(w => { const s = S.srs[L.id + "|v|" + w[0]]; return "<tr><td>" + esc(w[0]) + " " + sayBtn(alts(w[0])[0]) + "</td><td>" + esc(w[1]) + (w[2] ? ' <span class="muted small">(' + { m: "ч.", f: "ж.", n: "с." }[w[2]] + ")</span>" : "") + '</td><td class="small muted">' + (s && s.ok > 0 ? (s.b >= 4 ? "✓ вивчено міцно" : "✓ зараховано") : s ? "ще не зараховано" : "ще не було") + "</td></tr>"; }).join("") + "</table></details>").join("");
   if (lTab === "verbs") h += '<div class="grid">' + (L.verbs || []).map(v => { const f = String(v.f).split(","); return '<div class="card"><b>' + esc(v.v) + "</b> " + sayBtn(v.v) + ' <span class="muted">— ' + esc(v.uk) + "</span><table>" + f.map((x, k) => "<tr><td class='muted'>" + PERS[k] + "</td><td><b>" + esc(alts(x).join(" / ")) + "</b></td></tr>").join("") + "</table>" + (v.n ? '<div class="small muted">Заперечення: ' + esc(String(v.n).split(",").join(", ")) + "</div>" : "") + "</div>"; }).join("") + "</div>";
   if (lTab === "dialogs") h += '<label class="row small" style="margin-bottom:8px"><input type="checkbox" id="dl-tr" checked> показувати переклад</label>' + (L.dialogs || []).map(d => "<details open><summary>" + esc(d.title) + ' <span class="muted small">— ' + esc(d.uk) + '</span></summary><div class="dl">' + (hasAudio() ? '<button class="btn ghost" data-play="' + esc(d.title) + '">▶ Прослухати весь діалог</button>' : "") + d.lines.map(x => "<p><b>" + esc(x[0]) + ":</b> " + esc(x[1]) + " " + sayBtn(x[1]) + '<br><span class="tr">' + esc(x[2]) + "</span></p>").join("") + "</div></details>").join("");
   if (lTab === "read") h += (CZUK.reads[L.id] || L.readings || []).map(r => '<div class="card" style="margin:10px 0">' + readingBox(r) + '<details style="background:transparent;padding:6px 0"><summary>Переклад</summary><div class="rtr">' + esc(r.tr || "") + "</div></details></div>").join("") || "<p class='muted'>Текстів до цього уроку ще немає.</p>";
